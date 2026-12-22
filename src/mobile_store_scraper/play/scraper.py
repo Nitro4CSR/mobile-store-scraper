@@ -57,8 +57,8 @@ class GooglePlay:
     (max simultaneous requests) and/or ``rate_limit`` (requests/second) to slow down.
 
     ``resolve_rollouts`` (default on, "auto"/"api" modes): during a staged rollout Play shows the
-    OLD version but the NEW "Updated on" date. When the listing date is newer than the build the
-    package's account is offered, up to ``rollout_samples`` fresh accounts are asked (one at a
+    OLD version but the NEW "Updated on" date. When the listing date is more than
+    ``rollout_grace_days`` (default 1) newer than the build the package's account is offered, up to ``rollout_samples`` fresh accounts are asked (one at a
     time, stopping at the first hit; version lookups only, no downloads) and ``version`` reports
     the new build, ``previous_version`` the old one and ``rollout_in_progress`` is set. The account
     that saw the new build is remembered in ``session_dir`` so later calls need no new logins.
@@ -90,6 +90,7 @@ class GooglePlay:
         api_fallback_on_block: bool = False,
         resolve_rollouts: bool = True,
         rollout_samples: int = 20,
+        rollout_grace_days: int = 1,
         http: Optional[HttpClient] = None,
         proxy: Optional[str] = None,
     ) -> None:
@@ -114,6 +115,9 @@ class GooglePlay:
         self.api_fallback_on_block = api_fallback_on_block
         self.resolve_rollouts = resolve_rollouts
         self.rollout_samples = rollout_samples
+        # publishers usually start the rollout ~1 day after upload (+ review time): a listing date
+        # up to this many days after the build date is normal, not a sign of a newer build
+        self.rollout_grace_days = rollout_grace_days
         self.rollout_pause = 2.0  # seconds between fresh-account logins while searching a rollout
         self._rollout_cache: dict[str, tuple[float, Optional[PlayApiDetails]]] = {}
         self._rollout_locks: dict[str, asyncio.Lock] = {}
@@ -262,9 +266,10 @@ class GooglePlay:
             info.version, info.version_code = d.version, d.version_code
             info.version_source = VersionSource.PLAY_API.value
             return
-        # (b) "Updated on" moved past the build we are offered -> a newer build is rolling out
+        # (b) "Updated on" moved well past the build we are offered -> a newer build is rolling out.
+        # A gap of up to rollout_grace_days is the normal upload -> review -> release delay.
         listing, build = from_iso(info.last_updated), d.updated
-        if not (listing and build and listing.date() > build.date()):
+        if not (listing and build and (listing.date() - build.date()).days > self.rollout_grace_days):
             return
         info.rollout_in_progress = True
         newer = await self._find_rollout_build(info.app_id, d.version_code)

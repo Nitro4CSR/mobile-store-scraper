@@ -692,3 +692,31 @@ async def test_no_rollout_when_build_matches_listing(monkeypatch):
     assert app.rollout_in_progress is False and app.version == "6.8.0" and app.version_code == 6805204
     assert calls["n"] == 0
     await gp.aclose()
+
+
+async def test_no_rollout_for_normal_one_day_release_delay(monkeypatch):
+    # build uploaded 2026-10-13, listing "Updated on" 2026-10-14: normal upload -> release delay
+    day_before = _det("6.8.0", 6805204, "2026-10-13")
+    gp, calls = _csr2_gp(monkeypatch, day_before, [day_before])
+    app = await gp.app("com.naturalmotion.customstreetracer2", "DE")
+    assert app.rollout_in_progress is False and app.version == "6.8.0" and calls["n"] == 0
+    await gp.aclose()
+
+
+async def test_rollout_after_two_day_gap_and_custom_grace(monkeypatch):
+    two_days = _det("6.8.0", 6805204, "2026-10-12")
+    gp, calls = _csr2_gp(monkeypatch, two_days, [two_days], rollout_samples=2)
+    app = await gp.app("com.naturalmotion.customstreetracer2", "DE")
+    assert app.rollout_in_progress is True and calls["n"] == 2
+    await gp.aclose()
+    gp, calls = _csr2_gp(monkeypatch, two_days, [two_days], rollout_grace_days=2)
+    app = await gp.app("com.naturalmotion.customstreetracer2", "DE")
+    assert app.rollout_in_progress is False and calls["n"] == 0
+    await gp.aclose()
+
+
+def test_scraper_passes_rollout_options():
+    from mobile_store_scraper import Scraper
+    s = Scraper(rollout_samples=5, rollout_grace_days=3, resolve_rollouts=False, session_dir=False)
+    gp = s.google_play
+    assert (gp.rollout_samples, gp.rollout_grace_days, gp.resolve_rollouts) == (5, 3, False)

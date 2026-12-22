@@ -49,7 +49,8 @@ class Scraper:
 
     Google Play options: ``version_mode`` ("auto" | "web" | "api" | "all_devices"), ``device``,
     ``email`` + ``aas_token`` / ``auth_token`` (own account instead of anonymous),
-    ``session_dir`` (Play API session cache, ``False`` disables), ``api_fallback_on_block``.
+    ``session_dir`` (Play API session cache, ``False`` disables), ``api_fallback_on_block``,
+    ``resolve_rollouts`` / ``rollout_samples`` (20) / ``rollout_grace_days`` (1) for staged rollouts.
     App Store options: ``verify_with_web``.
     """
 
@@ -67,13 +68,17 @@ class Scraper:
         auth_token: Optional[str] = None,
         session_dir: Union[str, Path, None, bool] = None,
         api_fallback_on_block: bool = False,
+        resolve_rollouts: bool = True,
+        rollout_samples: int = 20,
+        rollout_grace_days: int = 1,
         verify_with_web: bool = False,
     ) -> None:
         self.lang = lang
         self._gp_kwargs: dict[str, Any] = dict(
             version_mode=version_mode, lang=lang or "en", email=email, aas_token=aas_token,
             auth_token=auth_token, session_dir=session_dir, concurrency=concurrency, rate_limit=rate_limit,
-            api_fallback_on_block=api_fallback_on_block, proxy=proxy,
+            api_fallback_on_block=api_fallback_on_block, proxy=proxy, resolve_rollouts=resolve_rollouts,
+            rollout_samples=rollout_samples, rollout_grace_days=rollout_grace_days,
         )
         if device:
             self._gp_kwargs["device"] = device

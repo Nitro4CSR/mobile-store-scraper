@@ -140,7 +140,7 @@ During a staged rollout Play gives different answers depending on who asks:
 * **Play decides per account, not per device.** With CSR2 6.9.0, 25 of 25 fresh devices on one account got 6.8.0, while 5 of 10 fresh accounts got 6.9.0.
 
 `scrape()` handles this automatically (`resolve_rollouts=True`):
-* When the listing date is newer than the build the package's account is offered, it asks up to `rollout_samples` (default 20) fresh accounts.
+* When the listing date is more than `rollout_grace_days` (default 1) newer than the build the package's account is offered, it asks up to `rollout_samples` (default 20) fresh accounts. A one-day gap is the normal delay between upload and release, so it does not count.
 * It asks them one at a time and stops at the first hit. These are version lookups only, never downloads.
 * Then it reports the newest build:
 
