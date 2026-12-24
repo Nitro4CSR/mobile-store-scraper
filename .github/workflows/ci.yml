@@ -1,15 +1,30 @@
 name: tests
 on:
+  # main only: branch pushes are tested through their pull request, release tags by the main run
+  # (unfiltered `push:` ran the matrix 3x per release and starved the few macOS runners)
   push:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
+concurrency:
+  # a newer push to the same branch / PR cancels the older, still-running test run
+  group: tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
   test:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
         python: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+        # macOS runners are scarce: oldest + newest supported Python cover it
+        include:
+          - os: macos-latest
+            python: "3.10"
+          - os: macos-latest
+            python: "3.14"
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
